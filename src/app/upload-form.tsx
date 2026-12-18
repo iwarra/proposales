@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { Button, Card, FileInput } from "@/ui";
+import { Button, Card, FileInput, Spinner } from "@/ui";
 import { uploadEnquiries, type UploadState } from "./actions";
 
 export const FILE_INPUT_ID = "file";
@@ -37,10 +37,19 @@ export function UploadForm({ reading }: { reading: boolean }) {
         </label>
         <FileInput id={FILE_INPUT_ID} name="file" accept=".csv,.xlsx" required disabled={pending} />
         <Button type="submit" disabled={pending}>
-          {pending ? "Uploading…" : "Upload"}
+          {pending ? (
+            <>
+              <Spinner />
+              Uploading…
+            </>
+          ) : (
+            "Upload"
+          )}
         </Button>
       </form>
-      <p className="mt-3 text-sm text-muted">A .csv or .xlsx file. One enquiry per row.</p>
+      <p className="mt-3 text-sm text-muted" aria-live="polite">
+        {pending ? "Saving the rows. The AI starts reading them as soon as the upload is done." : "A .csv or .xlsx file. One enquiry per row."}
+      </p>
 
       <div aria-live="polite">
         {state.kind === "error" && <p className="mt-4 text-danger">{state.message}</p>}

@@ -1,9 +1,9 @@
 import { connection } from "next/server";
 import { decide } from "@/lib/decide";
-import { isBeingRead, listRows, todayUtc, type Row } from "@/lib/enquiries";
+import { isBeingRead, listRows, readingProgress, todayUtc, type ReadingProgress, type Row } from "@/lib/enquiries";
 import { proposalesMode } from "@/lib/proposales";
 import { resetKeyFromEnv } from "@/lib/reset";
-import { Button, ButtonLink, Card, StatusChip } from "@/ui";
+import { Button, ButtonLink, Card, ProgressBar, Spinner, StatusChip } from "@/ui";
 import { getDeps } from "./deps";
 import { DemoBanner } from "./demo-banner";
 import { ResetForm } from "./reset-form";
@@ -46,7 +46,12 @@ function RowCard({ row, today }: { row: Row; today: string }) {
             {confirm > 0 && <span className="text-muted">{confirm === 1 ? "1 value" : `${confirm} values`} to confirm</span>}
           </div>
         )}
-        {status.status === "reading" && <p className="text-muted">The AI is reading this enquiry…</p>}
+        {status.status === "reading" && (
+          <p className="flex items-center gap-2 text-foreground">
+            <Spinner />
+            The AI is reading this enquiry…
+          </p>
+        )}
         {status.status === "received" &&
           (status.stuck ? (
             <div className="flex flex-wrap items-center gap-3">
@@ -54,7 +59,7 @@ function RowCard({ row, today }: { row: Row; today: string }) {
               <RetryButton id={row.enquiry.id} />
             </div>
           ) : (
-            <p className="text-muted">Waiting to be read.</p>
+            <p className="text-muted">In the queue. The AI reads 4 enquiries at a time.</p>
           ))}
         {status.status === "failed" && (
           <div className="flex flex-wrap items-center gap-3">
@@ -97,7 +102,7 @@ function RowCard({ row, today }: { row: Row; today: string }) {
   );
 }
 
-function Section({ title, hint, rows, today }: { title: string; hint?: string; rows: Row[]; today: string }) {
+function Section({ title, rows, today }: { title: string; rows: Row[]; today: string }) {
   if (rows.length === 0) return null;
   return (
     <section className="mt-14 sm:mt-16">
@@ -105,7 +110,6 @@ function Section({ title, hint, rows, today }: { title: string; hint?: string; r
         <h2 className="text-2xl sm:text-3xl">{title}</h2>
         <span className="text-base text-muted">{rows.length}</span>
       </div>
-      {hint && <p className="-mt-1 mb-6 max-w-xl text-sm text-muted">{hint}</p>}
       <div className="flex flex-col gap-4">
         {rows.map((row) => (
           <RowCard key={row.enquiry.id} row={row} today={today} />
@@ -140,7 +144,6 @@ const ProcessedIcon = () => (
 function Summary({ rows }: { rows: Row[] }) {
   if (rows.length === 0) return null;
   const count = (...statuses: Row["status"]["status"][]) => rows.filter((row) => statuses.includes(row.status.status)).length;
-  const beingRead = rows.filter((row) => isBeingRead(row.status)).length;
   const stats = [
     { label: "Processed", value: rows.length - count("received", "reading"), icon: <ProcessedIcon /> },
     { label: "Drafted", value: count("drafted"), icon: <DraftedIcon /> },
@@ -160,7 +163,31 @@ function Summary({ rows }: { rows: Row[] }) {
           ))}
         </dl>
       </Card>
-      {beingRead > 0 && <p className="mt-2 text-sm text-muted">{beingRead} more being read by the AI…</p>}
+    </section>
+  );
+}
+
+/** Shown while the newest upload is being read: what's happening, how far it is, and that the page keeps itself up to date. */
+function ProgressPanel({ progress }: { progress: ReadingProgress }) {
+  const { total, done, reading, queued } = progress;
+  const enquiries = total === 1 ? "enquiry" : "enquiries";
+  const now = [reading > 0 && `${reading} being read now`, queued > 0 && `${queued} waiting`].filter(Boolean).join(", ");
+  return (
+    <section aria-label="Progress" className="mt-8">
+      <Card tone="surface" className="p-4 sm:p-5">
+        <div role="status" aria-live="polite" className="flex items-start gap-3">
+          <Spinner size={20} className="mt-0.5 text-foreground" />
+          <div className="min-w-0 flex-1">
+            <p className="font-medium text-foreground">
+              The AI is reading your {enquiries}: {done} of {total} done
+            </p>
+            <p className="mt-0.5 text-sm text-muted">{now}. This page updates by itself, so you can keep it open.</p>
+          </div>
+        </div>
+        <div className="mt-4">
+          <ProgressBar value={done} max={total} label={`${done} of ${total} ${enquiries} read`} />
+        </div>
+      </Card>
     </section>
   );
 }
@@ -184,6 +211,7 @@ export default async function Page() {
   const blocked = rows.filter((row) => row.status.status === "blocked");
   const others = rows.filter((row) => row.status.status !== "blocked");
   const inProgress = rows.some((row) => isBeingRead(row.status));
+  const progress = readingProgress(rows);
   // A bad PROPOSALES_MODE already shows as a setup problem via getDeps(), so it isn't repeated here.
   const demo = (() => {
     try {
@@ -207,6 +235,7 @@ export default async function Page() {
         </header>
 
         <UploadForm reading={inProgress} />
+        {progress && <ProgressPanel progress={progress} />}
         <Summary rows={rows} />
 
         {"error" in loaded && (
@@ -215,7 +244,7 @@ export default async function Page() {
           </Card>
         )}
 
-        <Section title="Needs attention" hint="No draft was created for these." rows={blocked} today={today} />
+        <Section title="Needs attention" rows={blocked} today={today} />
         <Section title="Enquiries" rows={others} today={today} />
         {"rows" in loaded && rows.length === 0 && <p className="mt-10 text-muted">No enquiries yet. Upload a sheet to start.</p>}
         {resetKeyFromEnv() && <ResetForm demo={demo} />}

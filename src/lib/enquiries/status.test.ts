@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Reading } from "../ai";
 import { createMemoryKv } from "../kv";
-import { isBeingRead, listRows, rowStatus, STUCK_AFTER_MS } from "./status";
+import { isBeingRead, listRows, readingProgress, rowStatus, STUCK_AFTER_MS, type Row, type RowStatus } from "./status";
 import { keys, saveUpload, type Enquiry, type Extraction } from "./store";
 
 const TODAY = "2026-10-25";
@@ -132,5 +132,31 @@ describe("listRows", () => {
 
   it("is empty with no uploads", async () => {
     expect(await listRows(createMemoryKv(), NOW, TODAY)).toEqual([]);
+  });
+});
+
+describe("readingProgress", () => {
+  const row = (id: string, uploadedAt: number, status: RowStatus): Row => ({ enquiry: { ...enquiry, id, uploadedAt }, reading: null, status });
+  const queued: RowStatus = { status: "received", stuck: false };
+
+  it("is null when nothing is being read", () => {
+    expect(readingProgress([])).toBeNull();
+    expect(readingProgress([row("a", 1, { status: "drafted", draft }), row("b", 1, { status: "received", stuck: true })])).toBeNull();
+  });
+
+  it("counts the newest busy upload only", () => {
+    const rows = [
+      row("a", 2, { status: "reading" }),
+      row("b", 2, queued),
+      row("c", 2, { status: "blocked", reasons: ["x"] }),
+      row("d", 2, { status: "drafted", draft }),
+      row("e", 1, { status: "drafted", draft }),
+    ];
+    expect(readingProgress(rows)).toEqual({ total: 4, done: 2, reading: 1, queued: 1 });
+  });
+
+  it("follows an older upload while a newer one is finished", () => {
+    const rows = [row("a", 2, { status: "drafted", draft }), row("b", 1, { status: "reading" }), row("c", 1, { status: "ready" })];
+    expect(readingProgress(rows)).toEqual({ total: 2, done: 1, reading: 1, queued: 0 });
   });
 });

@@ -2,7 +2,7 @@
 
 ## In the MVP: show them
 
-Under the upload form and the summary, "Needs attention" lists every row that `decide()` blocked, with the hint *"No draft was created for these."* Each row shows:
+Under the upload form and the summary, "Needs attention" lists every row that `decide()` blocked. Each row shows:
 
 - the status **Blocked**,
 - every reason from `decide()`, e.g. *"Dates: 2027.12.03 could mean 3 Dec 2027 or 12 Mar 2027."*,
@@ -23,7 +23,7 @@ No draft is created and nothing on the row can be edited. For now the salesperso
 
 | Status | Meaning | What the salesperson does |
 |---|---|---|
-| Received | Uploaded, not read yet | Wait. A Retry button appears if it gets stuck |
+| Received | Uploaded, not read yet. Shown as "In the queue": the AI reads 4 at a time | Wait. A Retry button appears if it gets stuck |
 | Reading | A worker is on it right now | Wait |
 | **Drafted** | The draft exists in Proposales | Open it, confirm any "To check" values |
 | **Blocked** | `decide()` blocked it | Read the reasons and handle the enquiry |

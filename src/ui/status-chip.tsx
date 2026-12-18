@@ -23,7 +23,7 @@ export function StatusChip({ status }: { status: ChipStatus }) {
     <span className={`inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full bg-chip px-2.5 text-[13px] leading-none ${tone.text}`}>
       <span
         aria-hidden
-        className={`size-1.5 rounded-full ${tone.dot}${status === "reading" ? "animate-pulse" : ""} ${status === "received" ? "opacity-40" : ""}`}
+        className={`size-1.5 rounded-full ${tone.dot} ${status === "reading" ? "motion-safe:animate-pulse" : ""} ${status === "received" ? "opacity-40" : ""}`}
       />
       {LABELS[status]}
     </span>

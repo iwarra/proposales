@@ -43,6 +43,22 @@ export function isBeingRead(status: RowStatus): boolean {
   return status.status === "reading" || (status.status === "received" && !status.stuck);
 }
 
+export type ReadingProgress = { total: number; done: number; reading: number; queued: number };
+
+/**
+ * Progress of the newest upload that still has rows being read. One upload shares one uploadedAt,
+ * so its rows are the batch. Null when nothing is being read.
+ */
+export function readingProgress(rows: Row[]): ReadingProgress | null {
+  const busy = rows.filter((row) => isBeingRead(row.status));
+  if (busy.length === 0) return null;
+  const uploadedAt = Math.max(...busy.map((row) => row.enquiry.uploadedAt));
+  const batch = rows.filter((row) => row.enquiry.uploadedAt === uploadedAt);
+  const reading = batch.filter((row) => row.status.status === "reading").length;
+  const queued = batch.filter((row) => row.status.status === "received" && !row.status.stuck).length;
+  return { total: batch.length, done: batch.length - reading - queued, reading, queued };
+}
+
 /** Every uploaded row with its status, newest upload first. */
 export async function listRows(kv: Kv, now: number, today: string): Promise<Row[]> {
   const ids = await kv.zrangeNewestFirst(keys.enquiries);
