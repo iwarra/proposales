@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { after } from "next/server";
 import { todayUtc, uploadSheet, type RejectedRow } from "@/lib/enquiries";
 import { createDraft, processEnquiry, processMany } from "@/lib/processing";
+import { resetAll, resetKeyFromEnv, resetKeyMatches } from "@/lib/reset";
 import { getDeps, isEnquiryId } from "./deps";
 
 export type UploadState =
@@ -59,4 +60,30 @@ export async function createDraftNow(id: string): Promise<{ message: string; fai
   refresh();
   if (result.outcome === "failed") return { message: result.error, failed: true };
   return { message: CREATE_MESSAGES[result.outcome], failed: result.outcome === "blocked" || result.outcome === "not_found" };
+}
+
+export type ResetState = { kind: "idle" } | { kind: "error"; message: string } | { kind: "done" };
+
+/** Deletes everything stored, for a fresh page. Only with RESET_KEY set, and only with the right key. */
+export async function resetData(_previous: ResetState, formData: FormData): Promise<ResetState> {
+  const expected = resetKeyFromEnv();
+  if (!expected) return { kind: "error", message: "Reset is turned off. Set RESET_KEY to turn it on." };
+  if (!resetKeyMatches(formData.get("key"), expected)) {
+    // Slows down guessing. The key is long, so this is a second line of defence.
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    return { kind: "error", message: "That reset key isn't right." };
+  }
+
+  let deps;
+  try {
+    deps = getDeps();
+  } catch (error) {
+    return { kind: "error", message: setupProblem(error) };
+  }
+
+  const now = Date.now();
+  const result = await resetAll(deps.kv, now, todayUtc(now));
+  if (!result.ok) return { kind: "error", message: "The AI is still reading some rows. Reset once they're done." };
+  refresh();
+  return { kind: "done" };
 }

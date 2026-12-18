@@ -1,9 +1,12 @@
 import { connection } from "next/server";
 import { decide } from "@/lib/decide";
 import { isBeingRead, listRows, todayUtc, type Row } from "@/lib/enquiries";
+import { proposalesMode } from "@/lib/proposales";
+import { resetKeyFromEnv } from "@/lib/reset";
 import { Button, ButtonLink, Card, StatusChip } from "@/ui";
 import { getDeps } from "./deps";
 import { DemoBanner } from "./demo-banner";
+import { ResetForm } from "./reset-form";
 import { AutoRefresh, CreateDraftButton, RetryButton } from "./row-actions";
 import { UploadForm } from "./upload-form";
 
@@ -181,10 +184,18 @@ export default async function Page() {
   const blocked = rows.filter((row) => row.status.status === "blocked");
   const others = rows.filter((row) => row.status.status !== "blocked");
   const inProgress = rows.some((row) => isBeingRead(row.status));
+  // A bad PROPOSALES_MODE already shows as a setup problem via getDeps(), so it isn't repeated here.
+  const demo = (() => {
+    try {
+      return proposalesMode() === "demo";
+    } catch {
+      return false;
+    }
+  })();
 
   return (
     <>
-      <DemoBanner />
+      <DemoBanner demoMode={demo} />
       <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 sm:py-16">
         <AutoRefresh active={inProgress} />
         <header className="mb-8">
@@ -207,6 +218,7 @@ export default async function Page() {
         <Section title="Needs attention" hint="No draft was created for these." rows={blocked} today={today} />
         <Section title="Enquiries" rows={others} today={today} />
         {"rows" in loaded && rows.length === 0 && <p className="mt-10 text-muted">No enquiries yet. Upload a sheet to start.</p>}
+        {resetKeyFromEnv() && <ResetForm demo={demo} />}
       </main>
     </>
   );

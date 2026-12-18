@@ -22,7 +22,8 @@ async function selectExampleFile(): Promise<boolean> {
   return true;
 }
 
-export function DemoBanner() {
+/** `demoMode`: drafts are kept in this app (PROPOSALES_MODE=demo), so the banner says so. */
+export function DemoBanner({ demoMode = false }: { demoMode?: boolean }) {
   const [open, setOpen] = useState(true);
   const [state, setState] = useState<"idle" | "loading" | "selected" | "failed">("idle");
   if (!open) return null;
@@ -53,6 +54,7 @@ export function DemoBanner() {
           </div>
           <p className="text-sm">
             <strong className="font-semibold">Demo:</strong> try the app with a sample sheet of 3 test enquiries.
+            {demoMode && " Drafts are saved in this app instead of Proposales."}
             {state === "failed" && " The file couldn't be selected. Download it and choose it instead."}
           </p>
         </div>

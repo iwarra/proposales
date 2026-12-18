@@ -13,6 +13,8 @@ export type Kv = {
   zrangeNewestFirst(key: string): Promise<string[]>;
   /** Deletes the key only while it still holds `value`. Returns whether it was deleted. */
   deleteIfEquals(key: string, value: string): Promise<boolean>;
+  /** Deletes every key that starts with `prefix`, sorted sets included. Returns how many were deleted. */
+  deleteByPrefix(prefix: string): Promise<number>;
 };
 
 export { acquireLock, releaseLock } from "./lock";

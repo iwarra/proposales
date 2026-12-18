@@ -30,5 +30,16 @@ export function createUpstashKv(): Kv {
     async deleteIfEquals(key, value) {
       return (await redis.eval<[string], number>(DELETE_IF_EQUALS, [key], [value])) === 1;
     },
+    async deleteByPrefix(prefix) {
+      // SCAN never blocks Redis the way KEYS can. The prefixes are the app's own, with no glob characters.
+      let cursor: string | number = 0;
+      let deleted = 0;
+      do {
+        const [next, found]: [string, string[]] = await redis.scan(cursor, { match: `${prefix}*`, count: 500 });
+        if (found.length > 0) deleted += await redis.del(...found);
+        cursor = next;
+      } while (String(cursor) !== "0");
+      return deleted;
+    },
   };
 }

@@ -70,6 +70,10 @@ The core (`decide()`, the proposal body, statuses) is pure and has no I/O. Redis
 | `draft:{id}` | The Proposales draft's uuid and url | Once (`NX`) |
 | `process-lock:{id}` | Held while one worker processes the row | `NX`, expires after 5 min |
 | `draft-lock:{id}` | Held around the Proposales create call | `NX`, expires after 60 s |
+| `demo-proposal:{uuid}` | Demo mode only: the draft's body | On create |
+| `demo-proposal-by-enquiry:{id}` | Demo mode only: the draft's uuid, for the search guard | On create |
+
+Reset data deletes every key above.
 
 Statuses are never stored. They're worked out from these keys each time a row is shown ([needs-attention.md](needs-attention.md#all-row-statuses)).
 

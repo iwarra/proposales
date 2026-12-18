@@ -1,20 +1,21 @@
 import { createModelFromEnv, readEnquiry } from "@/lib/ai";
 import { createUpstashKv } from "@/lib/kv";
 import type { ProcessDeps } from "@/lib/processing";
-import { createProposalesClientFromEnv } from "@/lib/proposales";
+import { createProposalesFromEnv, type ProposalesMode } from "@/lib/proposales";
 
-let deps: ProcessDeps | null = null;
+let deps: (ProcessDeps & { mode: ProposalesMode }) | null = null;
 
-/** Redis, Proposales and the LLM, built once from the environment. Throws a message naming any bad variable. */
-export function getDeps(): ProcessDeps {
+/** Redis, Proposales (or the demo stand-in) and the LLM, built once from the environment. Throws a message naming any bad variable. */
+export function getDeps(): ProcessDeps & { mode: ProposalesMode } {
   if (!deps) {
     const kv = createUpstashKv();
-    const { client, companyId } = createProposalesClientFromEnv();
+    const { client, companyId, mode } = createProposalesFromEnv(kv);
     const model = createModelFromEnv();
     deps = {
       kv,
       proposales: client,
       companyId,
+      mode,
       read: (enquiry, today) => readEnquiry(model, { columns: enquiry.columns, receivedAt: enquiry.receivedAt }, today),
     };
   }

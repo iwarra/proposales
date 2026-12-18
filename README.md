@@ -38,7 +38,7 @@ Nothing is guessed, and nothing is created twice.
 1. Open the [live app](https://proposales.ivona.se).
 2. Click **Load example file** in the banner at the top and upload it, or upload [`public/example-enquiries.csv`](public/example-enquiries.csv) yourself.
 3. Watch the three rows go from **Received** to **Reading** and end up as **Drafted**, **Drafted** (to confirm) and **Blocked**. The list refreshes by itself.
-4. Open Proposales: two new drafts are waiting.
+4. Open Proposales: two new drafts are waiting. In [demo mode](#demo-mode-without-proposales) the **Open the draft** button shows them in the app instead.
 5. Upload the same file again: nothing new is created.
 
 [`public/blocked-enquiries.csv`](public/blocked-enquiries.csv) has 11 rows, one for each reason a row is blocked. It creates no drafts, and each company name says which case the row tests.
@@ -176,8 +176,25 @@ npm run dev                  # http://localhost:3000
 | `LLM_MODEL`                                          | No       | Defaults to `claude-sonnet-5-5`                              |
 | `LLM_PROXY_FORMAT`                                   | No       | `anthropic` (default) or `openai`                            |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Yes      | Redis, over REST                                             |
+| `PROPOSALES_MODE`                                    | No       | `live` (default) or `demo`. See below                        |
+| `RESET_KEY`                                          | No       | Turns on **Reset data**. At least 16 characters              |
 
-The Redis database should belong to this app alone: the keys (`enquiries`, `enquiry:{id}`, `extraction:{id}`, `draft:{id}`, and the two locks) aren't namespaced.
+In demo mode `PROPOSALES_API_TOKEN` and `PROPOSALES_COMPANY_ID` aren't needed.
+
+### Demo mode, without Proposales
+
+With `PROPOSALES_MODE=demo` the app needs no Proposales account. Drafts are saved in the app's own Redis instead, and **Open the draft** shows them at `/demo/proposals/{id}`, with the title, recipient, To check list and original enquiry. Everything else works as in live mode: the AI reads every row, `decide()` makes the same choices, and uploading the same file twice creates nothing new. The banner says when demo mode is on.
+
+On Vercel: set `PROPOSALES_MODE=demo` under **Settings → Environment Variables** for Production, then redeploy.
+
+### Resetting the data
+
+Set `RESET_KEY` to a long random value (`openssl rand -base64 24`) and a **Reset data** link appears at the bottom of the page. Enter the key to delete every uploaded enquiry, reading, saved draft link and demo draft, and the page reloads empty. Without `RESET_KEY`, or with one under 16 characters, there's no link and the action refuses.
+
+- The reset is refused while the AI is still reading rows, so a finishing worker can't write into the empty page.
+- In live mode, drafts already created in Proposales stay there. Uploading the same rows again finds them, so those rows show as Drafted straight away.
+
+The Redis database should belong to this app alone: the keys (`enquiries`, `enquiry:{id}`, `extraction:{id}`, `draft:{id}`, the two locks, and the two `demo-proposal` keys) aren't namespaced.
 
 ## Testing
 
@@ -197,7 +214,8 @@ src/
     enquiries/    parse the file, content ids, storage, statuses
     ai/           the schema, the prompt, the LLM call
     decide/       decide(): the policy table and code checks  ← pure
-    proposales/   API client, reading → create-proposal body  ← body is pure
+    proposales/   API client, demo client, reading → create-proposal body  ← body is pure
+    reset/        deletes everything stored, behind RESET_KEY
     drafts/       ensureDraft(): exactly one draft per enquiry
     processing/   one row end to end: lock → read → decide → draft
     kv/           the Redis operations, locks, and an in-memory fake

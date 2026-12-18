@@ -13,6 +13,8 @@ The app talks to three outside services: Proposales, the LLM and Redis. Each sit
 | `LLM_MODEL`                                          | No       | Defaults to `claude-sonnet-5-5`                                 |
 | `LLM_PROXY_FORMAT`                                   | No       | `anthropic` (default) or `openai`: which API the proxy speaks   |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Yes      | Redis. Set by Vercel's Upstash integration                      |
+| `PROPOSALES_MODE`                                    | No       | `live` (default) or `demo`. Demo needs no Proposales variables  |
+| `RESET_KEY`                                          | No       | Turns on Reset data. Ignored if under 16 characters             |
 
 A missing or malformed value fails with a message naming the variable, not a vague network error later.
 
@@ -90,6 +92,15 @@ A search changes nothing, so it's always safe to repeat. After a create fails wi
 
 The worst case is a search plus a create, each 3 × 8 s, so under 50 s. The draft lock lasts longer than that.
 
+### Demo mode
+
+`PROPOSALES_MODE=demo` swaps the client for one that keeps drafts in Redis, for demos without API access. It has the same two methods:
+
+- **Create** saves `{ uuid, createdAt, body }` under `demo-proposal:{uuid}`, and the uuid under `demo-proposal-by-enquiry:{enquiry_id}`. It returns the url `/demo/proposals/{uuid}`.
+- **Find** reads `demo-proposal-by-enquiry:{enquiry_id}`.
+
+`ensureDraft()` is unchanged, so its three guards still give exactly one draft per enquiry. The page at `/demo/proposals/{uuid}` renders `description_md` with Proposales' markdown rules ([draft.md](draft.md#example)).
+
 ### Testing against a real account
 
 The Proposales account is real, so calls are kept to a minimum. Unit tests pass in a fake client. Only the end-to-end test calls Proposales ([plan.md](plan.md#testing-against-proposales)).
@@ -116,3 +127,8 @@ The app uses three operations:
 - **`SET NX`** to write once: uploaded rows, draft ids and locks.
 - **Expiry** on locks, so a crashed worker can't hold one forever.
 - **Delete only if the token still matches** when releasing a lock, so a worker never releases a lock someone else now holds.
+- **Delete by prefix** (`SCAN` then `DEL`) for Reset data. It deletes only the app's own prefixes, listed in [plan.md](plan.md#storage).
+
+### Reset data
+
+Offered only when `RESET_KEY` is set and at least 16 characters long. The key is compared in constant time, and a wrong key waits 1 s before answering. The reset is refused while any row is Received (not stuck) or Reading. Drafts in Proposales are never deleted.

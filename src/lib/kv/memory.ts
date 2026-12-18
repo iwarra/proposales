@@ -41,5 +41,14 @@ export function createMemoryKv(now: () => number = Date.now): Kv {
       values.delete(key);
       return true;
     },
+    async deleteByPrefix(prefix) {
+      let deleted = 0;
+      for (const map of [values, sets]) {
+        for (const key of [...map.keys()]) {
+          if (key.startsWith(prefix) && map.delete(key)) deleted++;
+        }
+      }
+      return deleted;
+    },
   };
 }
